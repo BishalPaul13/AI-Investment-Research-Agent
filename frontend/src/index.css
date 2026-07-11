@@ -436,7 +436,6 @@ body::before {
   grid-template-columns: 1fr 1fr;
   gap: 14px;
 }
-@media (max-width: 560px) { .bull-bear { grid-template-columns: 1fr; } }
 
 .bb-box {
   padding: 18px;
@@ -516,9 +515,6 @@ body::before {
   align-items: center;
   gap: 14px;
 }
-@media (max-width: 560px) {
-  .score-dim-row { grid-template-columns: 120px 1fr 40px; }
-}
 .score-dim-label {
   display: flex;
   align-items: center;
@@ -543,4 +539,193 @@ body::before {
   font-weight: 700;
   text-align: right;
   white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════════════
+   MOBILE RESPONSIVE
+   ═══════════════════════════════════════════════ */
+
+/* ── Tablet / large phone (≤ 640px) ── */
+@media (max-width: 640px) {
+
+  .app {
+    padding: 36px 16px 80px;
+  }
+
+  /* Hero */
+  .hero {
+    margin-bottom: 36px;
+  }
+  .hero h1 {
+    font-size: 1.9rem;
+  }
+  .hero p {
+    font-size: 0.92rem;
+  }
+  .hero-badge {
+    font-size: 0.68rem;
+    padding: 5px 11px;
+  }
+
+  /* Search — stack input + button vertically */
+  .search-box {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+  }
+  .search-icon {
+    display: none;
+  }
+  .search-box input {
+    padding: 8px 4px;
+    font-size: 0.95rem;
+  }
+  .search-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 13px 20px;
+    font-size: 0.95rem;
+    border-radius: 10px;
+  }
+
+  /* Sample tags */
+  .sample-tags {
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .tag {
+    font-size: 0.68rem;
+    padding: 4px 10px;
+  }
+
+  /* Agent feed */
+  .feed-item {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .feed-label {
+    font-size: 0.82rem;
+  }
+
+  /* Verdict banner */
+  .verdict-banner {
+    padding: 20px 16px;
+  }
+  .verdict-top {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .verdict-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 1.3rem;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .verdict-meta h2 {
+    font-size: 1.15rem;
+  }
+
+  /* Stats row */
+  .stats-row {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .stat-cell {
+    padding: 12px 6px;
+  }
+  .stat-cell .stat-val {
+    font-size: 0.9rem;
+  }
+  .stat-cell .stat-key {
+    font-size: 0.58rem;
+  }
+
+  /* Result sections */
+  .result-section {
+    padding: 18px 16px;
+  }
+
+  /* Score breakdown */
+  .score-dim-row {
+    grid-template-columns: 108px 1fr 36px;
+    gap: 10px;
+  }
+  .score-dim-label {
+    font-size: 0.74rem;
+    gap: 5px;
+  }
+  .score-dim-val {
+    font-size: 0.8rem;
+  }
+
+  /* Bull & Bear — stack vertically */
+  .bull-bear {
+    grid-template-columns: 1fr;
+  }
+  .bb-box {
+    padding: 14px;
+  }
+
+  /* Text */
+  .research-text {
+    font-size: 0.84rem;
+    line-height: 1.75;
+  }
+  .decision-text {
+    font-size: 0.92rem !important;
+  }
+  .result-section p {
+    font-size: 0.86rem;
+  }
+}
+
+/* ── Very small phones (≤ 380px) ── */
+@media (max-width: 380px) {
+
+  .app {
+    padding: 24px 12px 60px;
+  }
+  .hero h1 {
+    font-size: 1.6rem;
+  }
+
+  /* Stats — stack to 1 column so values don't get crushed */
+  .stats-row {
+    grid-template-columns: 1fr;
+  }
+  .stat-cell {
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-cell:last-child {
+    border-bottom: none;
+  }
+  .stat-cell .stat-val {
+    font-size: 1rem;
+    margin-bottom: 0;
+  }
+  .stat-cell .stat-key {
+    font-size: 0.65rem;
+  }
+
+  /* Score row — tightest */
+  .score-dim-row {
+    grid-template-columns: 94px 1fr 34px;
+    gap: 8px;
+  }
+  .score-dim-label {
+    font-size: 0.68rem;
+  }
+
+  .verdict-banner {
+    padding: 14px 12px;
+  }
+  .result-section {
+    padding: 14px 12px;
+  }
 }
