@@ -29,6 +29,11 @@ app.use(express.json());          // Automatically parse JSON from request bodie
 
 const PORT = process.env.PORT || 5000; // Use PORT from .env, or default to 5000
 
+// ── 2.5 HEALTH CHECK (For UptimeRobot) ────────────────────────────────────────
+app.get('/health', (req, res) => {
+  res.status(200).send('OK');
+});
+
 // ── 3. THE MAIN API ROUTE ─────────────────────────────────────────────────────
 //
 //  When the user clicks "Analyse" in React, it sends a POST request to:
