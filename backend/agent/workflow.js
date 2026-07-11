@@ -77,22 +77,28 @@ ${liveDataBlock}
 RESEARCH REPORT:
 ${state.research}
 
-Score this company on EACH of these 5 dimensions using the REAL numbers above. Be STRICT and realistic:
+Score this company on EACH of these 5 dimensions using the REAL numbers above. Be STRICT and realistic.
+Use ANY integer from 0 to 20 — do NOT round to multiples of 5. Scores like 7, 13, 17 are expected:
 
-1. revenueGrowth (0-20): Based on the actual quarterly revenue trend shown above.
-   0=declining  |  5=stagnant  |  10=slow growth  |  15=solid growth  |  20=rapid/accelerating
+1. revenueGrowth (0-20): Based on the actual revenue trend from the live data.
+   0-4: Revenue declining | 5-9: Flat or slow growth (<5% annually)
+   10-13: Moderate growth (5-15%) | 14-17: Solid growth (15-30%) | 18-20: Exceptional (30%+)
 
-2. profitability (0-20): Based on actual profit margin and ROE from the live data.
-   0=burning cash  |  5=breakeven  |  10=thin margins  |  15=healthy  |  20=exceptional margins
+2. profitability (0-20): Based on profit margin, operating margin, and ROE from the live data.
+   0-4: Burning cash | 5-9: Near breakeven or margins <5%
+   10-13: Modest margins (5-15%) | 14-17: Healthy margins (15-30%) | 18-20: Exceptional (30%+)
 
 3. competitiveMoat (0-20): How defensible is the business?
-   0=pure commodity  |  5=weak  |  10=some advantages  |  15=strong moat  |  20=dominant/unassailable
+   0-4: Pure commodity | 5-9: Weak differentiation
+   10-13: Some brand/cost advantages | 14-17: Strong moat, market leader | 18-20: Dominant/unassailable
 
-4. valuation (0-20): Based on real P/E ratio, PEG ratio, Price/Book, and current price vs analyst target.
-   0=massively overvalued  |  5=expensive  |  10=fairly valued  |  15=attractive  |  20=significantly undervalued
+4. valuation (0-20): Based on P/E, PEG, Price/Book relative to industry norms.
+   0-4: Massively overvalued (P/E 60x+ unjustified) | 5-9: Expensive (P/E 30-60x)
+   10-13: Fairly valued | 14-17: Attractive (below peers) | 18-20: Significantly undervalued
 
-5. riskProfile (0-20): Based on Beta, 52-week range volatility, and key risks in the research.
-   0=existential risks  |  5=high risks  |  10=moderate  |  15=manageable  |  20=low risk, stable
+5. riskProfile (0-20): Based on Beta, 52-week volatility, and key risks from the research.
+   0-4: Existential risks (bankruptcy/liquidity) | 5-9: High risk (beta >1.5, major headwinds)
+   10-13: Moderate risk (average beta) | 14-17: Below-average risk | 18-20: Low risk (beta <0.7)
 
 Calibration guidance (total score):
 - Struggling company: 20-40
