@@ -108,8 +108,6 @@ Calibration guidance (total score):
 - Exceptional rare case: 82-95
 - Almost nothing deserves 90+
 
-INVEST if total >= 55, PASS if total < 55.
-
 Respond ONLY in this exact JSON (no markdown, no extra text):
 {
   "scores": {
@@ -119,7 +117,6 @@ Respond ONLY in this exact JSON (no markdown, no extra text):
     "valuation":       <0-20>,
     "riskProfile":     <0-20>
   },
-  "recommendation": "INVEST" or "PASS",
   "decision": "<2-3 sentences citing specific real numbers from the live data to justify the verdict>",
   "bullCase": "<one sentence: strongest upside argument backed by a real data point>",
   "bearCase": "<one sentence: biggest downside risk backed by a real data point>"
@@ -151,8 +148,12 @@ Respond ONLY in this exact JSON (no markdown, no extra text):
     (s.riskProfile     || 0)
   ));
 
+  // Derive recommendation from the code-computed score, NOT the LLM's own arithmetic
+  // (LLMs frequently miscalculate sums, causing PASS at 62 or INVEST at 48)
+  const recommendation = confidenceScore >= 55 ? 'INVEST' : 'PASS';
+
   return {
-    recommendation: parsed.recommendation,
+    recommendation,
     confidenceScore,
     scores: s,
     decision: parsed.decision,
