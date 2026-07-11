@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import './index.css';
 
 const AGENT_STEPS = [
-  { node: 'dataFetcher',   emoji: '📡', label: 'Fetching real-time market data (Yahoo Finance + Alpha Vantage)' },
+  { node: 'dataFetcher',   emoji: '📡', label: 'Fetching real-time market data (Finnhub)' },
   { node: 'researcher',    emoji: '🔍', label: 'Researching company — profile, financials & risks' },
   { node: 'decisionMaker', emoji: '🧠', label: 'Scoring 5 dimensions & making investment decision'  },
 ];
@@ -273,7 +273,7 @@ function ResultCard({ result }) {
 /* ── Live Data Panel ───────────────────────────────────────────────────────── */
 function LiveDataPanel({ data }) {
   const [open, setOpen] = useState(false);
-  const { ticker, fetchedAt, yahoo, overview, quarterlyRevenue } = data;
+  const { ticker, fetchedAt, quote, profile, metrics } = data;
 
   const fmt = (n) => {
     if (n === null || n === undefined || isNaN(Number(n))) return 'N/A';
@@ -281,11 +281,12 @@ function LiveDataPanel({ data }) {
     if (num >= 1e12) return `$${(num / 1e12).toFixed(2)}T`;
     if (num >= 1e9)  return `$${(num / 1e9).toFixed(2)}B`;
     if (num >= 1e6)  return `$${(num / 1e6).toFixed(2)}M`;
+    if (num >= 1e3)  return `$${(num / 1e3).toFixed(2)}K`;
     return `$${num.toFixed(2)}`;
   };
 
-  const pct = (v) => v !== undefined && v !== null && !isNaN(Number(v))
-    ? `${(Number(v) * 100).toFixed(1)}%` : 'N/A';
+  const n2  = (v) => (v !== null && v !== undefined && !isNaN(Number(v))) ? Number(v).toFixed(2) : 'N/A';
+  const pct = (v) => (v !== null && v !== undefined && !isNaN(Number(v))) ? `${Number(v).toFixed(1)}%` : 'N/A';
 
   return (
     <div className="result-section" style={{ marginTop: '12px' }}>
@@ -312,24 +313,19 @@ function LiveDataPanel({ data }) {
           <div style={{ marginBottom: '8px', color: '#6366f1', fontWeight: 700 }}>
             🏷️ Ticker: <span style={{ color: '#f1f5f9' }}>{ticker}</span>
             <span style={{ fontWeight: 400, color: '#475569', marginLeft: '12px', fontSize: '0.75rem' }}>fetched: {fetchedAt}</span>
+            <span style={{ fontWeight: 400, color: '#475569', marginLeft: '8px', fontSize: '0.75rem' }}>via Finnhub</span>
           </div>
 
-          {/* Price & Valuation */}
-          {yahoo && (
+          {/* Company Profile */}
+          {profile && (
             <>
-              <div style={{ color: '#6366f1', fontWeight: 600, marginBottom: '6px', marginTop: '10px' }}>Price & Valuation</div>
+              <div style={{ color: '#6366f1', fontWeight: 600, marginBottom: '6px', marginTop: '10px' }}>Company Profile</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '6px' }}>
                 {[
-                  ['Current Price', `${fmt(yahoo.price)} ${yahoo.currency ?? ''}`],
-                  ['Change Today',  `${yahoo.changePercent >= 0 ? '+' : ''}${yahoo.changePercent ?? 'N/A'}%`],
-                  ['Market Cap',    fmt(yahoo.marketCap)],
-                  ['P/E Ratio',     yahoo.peRatio?.toFixed(1) ?? 'N/A'],
-                  ['EPS (TTM)',     fmt(yahoo.eps)],
-                  ['52-Week High',  fmt(yahoo.week52High)],
-                  ['52-Week Low',   fmt(yahoo.week52Low)],
-                  ['Analyst Target', fmt(yahoo.analystTarget)],
-                  ['Beta',          yahoo.beta?.toFixed(2) ?? 'N/A'],
-                  ['Dividend Yield', yahoo.dividendYield ? `${(yahoo.dividendYield * 100).toFixed(2)}%` : 'N/A'],
+                  ['Name',       profile.name     ?? 'N/A'],
+                  ['Industry',   profile.industry  ?? 'N/A'],
+                  ['Exchange',   profile.exchange  ?? 'N/A'],
+                  ['Market Cap', fmt(profile.marketCap)],
                 ].map(([k, v]) => (
                   <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 8px', background: 'rgba(255,255,255,0.03)', borderRadius: '6px' }}>
                     <span style={{ color: '#64748b' }}>{k}</span>
@@ -340,22 +336,17 @@ function LiveDataPanel({ data }) {
             </>
           )}
 
-          {/* Fundamentals */}
-          {overview && (
+          {/* Live Price */}
+          {quote && (
             <>
-              <div style={{ color: '#6366f1', fontWeight: 600, marginBottom: '6px', marginTop: '14px' }}>Fundamentals (Alpha Vantage)</div>
+              <div style={{ color: '#6366f1', fontWeight: 600, marginBottom: '6px', marginTop: '14px' }}>Live Price (Real-Time)</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '6px' }}>
                 {[
-                  ['Revenue TTM',      fmt(parseInt(overview.revenueTTM))],
-                  ['Gross Profit TTM', fmt(parseInt(overview.grossProfitTTM))],
-                  ['Profit Margin',    pct(overview.profitMargin)],
-                  ['Operating Margin', pct(overview.operatingMargin)],
-                  ['Return on Equity', pct(overview.returnOnEquity)],
-                  ['P/E (AV)',         overview.peRatio ?? 'N/A'],
-                  ['PEG Ratio',        overview.pegRatio ?? 'N/A'],
-                  ['Price / Book',     overview.priceToBook ?? 'N/A'],
-                  ['Sector',           overview.sector ?? 'N/A'],
-                  ['Industry',         overview.industry ?? 'N/A'],
+                  ['Current Price', fmt(quote.price)],
+                  ['Change Today',  `${Number(quote.changePercent) >= 0 ? '+' : ''}${quote.changePercent ?? 'N/A'}%`],
+                  ['Today High',    fmt(quote.high)],
+                  ['Today Low',     fmt(quote.low)],
+                  ['Prev Close',    fmt(quote.prevClose)],
                 ].map(([k, v]) => (
                   <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 8px', background: 'rgba(255,255,255,0.03)', borderRadius: '6px' }}>
                     <span style={{ color: '#64748b' }}>{k}</span>
@@ -366,28 +357,35 @@ function LiveDataPanel({ data }) {
             </>
           )}
 
-          {/* Quarterly Revenue */}
-          {quarterlyRevenue?.length > 0 && (
+          {/* Valuation & Fundamentals */}
+          {metrics && (
             <>
-              <div style={{ color: '#6366f1', fontWeight: 600, marginBottom: '6px', marginTop: '14px' }}>Quarterly Revenue Trend</div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.8rem' }}>
-                <thead>
-                  <tr style={{ color: '#64748b' }}>
-                    <th style={{ textAlign: 'left', padding: '4px 8px' }}>Quarter</th>
-                    <th style={{ textAlign: 'right', padding: '4px 8px' }}>Revenue</th>
-                    <th style={{ textAlign: 'right', padding: '4px 8px' }}>Net Income</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {quarterlyRevenue.map((q, i) => (
-                    <tr key={i} style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-                      <td style={{ padding: '4px 8px', color: '#94a3b8' }}>{q.date}</td>
-                      <td style={{ padding: '4px 8px', textAlign: 'right', color: '#f1f5f9', fontWeight: 600 }}>{fmt(q.revenue)}</td>
-                      <td style={{ padding: '4px 8px', textAlign: 'right', color: q.netIncome >= 0 ? '#10b981' : '#ef4444', fontWeight: 600 }}>{fmt(q.netIncome)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div style={{ color: '#6366f1', fontWeight: 600, marginBottom: '6px', marginTop: '14px' }}>Valuation &amp; Fundamentals</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '6px' }}>
+                {[
+                  ['52-Week High',      fmt(metrics.week52High)],
+                  ['52-Week Low',       fmt(metrics.week52Low)],
+                  ['P/E Ratio (TTM)',   metrics.peRatio     ? Number(metrics.peRatio).toFixed(1)     : 'N/A'],
+                  ['PEG Ratio',         metrics.pegRatio    ? Number(metrics.pegRatio).toFixed(2)    : 'N/A'],
+                  ['Price / Book',      metrics.priceToBook ? Number(metrics.priceToBook).toFixed(2) : 'N/A'],
+                  ['EPS (Annual)',      fmt(metrics.eps)],
+                  ['Beta',              n2(metrics.beta)],
+                  ['Dividend Yield',    metrics.dividendYield ? `${Number(metrics.dividendYield).toFixed(2)}%` : 'N/A'],
+                  ['Revenue (TTM)',     fmt(metrics.revenueTTM)],
+                  ['Gross Profit TTM', fmt(metrics.grossProfitTTM)],
+                  ['Profit Margin',    pct(metrics.profitMargin)],
+                  ['Operating Margin', pct(metrics.operatingMargin)],
+                  ['Gross Margin',     pct(metrics.grossMargin)],
+                  ['Return on Equity', pct(metrics.returnOnEquity)],
+                  ['Revenue Growth 3Y', metrics.revenueGrowth3Y ? `${Number(metrics.revenueGrowth3Y).toFixed(1)}%` : 'N/A'],
+                  ['Revenue Growth 5Y', metrics.revenueGrowth5Y ? `${Number(metrics.revenueGrowth5Y).toFixed(1)}%` : 'N/A'],
+                ].map(([k, v]) => (
+                  <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 8px', background: 'rgba(255,255,255,0.03)', borderRadius: '6px' }}>
+                    <span style={{ color: '#64748b' }}>{k}</span>
+                    <span style={{ color: '#f1f5f9', fontWeight: 600 }}>{v}</span>
+                  </div>
+                ))}
+              </div>
             </>
           )}
 

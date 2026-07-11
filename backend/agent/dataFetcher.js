@@ -1,22 +1,29 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  dataFetcher.js  —  Real-time market data fetcher
+//  dataFetcher.js  —  Real-time market data via Finnhub
 //
-//  Uses two sources:
-//    1. yahoo-finance2  (no API key needed) → live price, P/E, market cap, etc.
-//    2. Alpha Vantage   (free API key)      → revenue trend, profit margin, ROE
+//  Finnhub advantages over Yahoo Finance:
+//    ✅  Works from any server (no IP blocking)
+//    ✅  60 requests/minute on free tier
+//    ✅  Real-time price data
+//    ✅  Official REST API with a free key
+//
+//  Endpoints used:
+//    1. /search          → resolve company name to ticker symbol
+//    2. /quote           → live price, change%, high, low
+//    3. /stock/profile2  → company name, exchange, industry, market cap
+//    4. /stock/metric    → PE, PEG, beta, margins, ROE, 52-week range, EPS
 // ─────────────────────────────────────────────────────────────────────────────
 
-import YahooFinanceClass from 'yahoo-finance2';
+const FINNHUB_BASE = 'https://finnhub.io/api/v1';
 
-const yahooFinance = new YahooFinanceClass();
-
-
-const AV_BASE = 'https://www.alphavantage.co/query';
+function getKey() {
+  return process.env.FINNHUB_API_KEY;
+}
 
 // ── Helper: format large numbers nicely ──────────────────────────────────────
 function formatNumber(n) {
-  if (n === null || n === undefined || n === 'None' || isNaN(Number(n))) return 'N/A';
-  const num = typeof n === 'string' ? parseFloat(n) : n;
+  if (n === null || n === undefined || isNaN(Number(n))) return 'N/A';
+  const num = Number(n);
   if (num >= 1e12) return `$${(num / 1e12).toFixed(2)}T`;
   if (num >= 1e9)  return `$${(num / 1e9).toFixed(2)}B`;
   if (num >= 1e6)  return `$${(num / 1e6).toFixed(2)}M`;
@@ -24,197 +31,185 @@ function formatNumber(n) {
   return `$${num.toFixed(2)}`;
 }
 
-// ── Step 1: Find ticker symbol via Yahoo Finance search ──────────────────────
+// ── Step 1: Resolve company name → ticker symbol ─────────────────────────────
 async function findTicker(companyName) {
+  const key = getKey();
   try {
-    const results = await yahooFinance.search(companyName, {}, { validateResult: false });
-    const equity = results.quotes?.find(q => q.quoteType === 'EQUITY');
-    if (equity?.symbol) {
-      console.log(`✅ Found ticker: ${equity.symbol} for "${companyName}"`);
-      return equity.symbol;
+    const res  = await fetch(`${FINNHUB_BASE}/search?q=${encodeURIComponent(companyName)}&token=${key}`);
+    const data = await res.json();
+
+    // Prefer US common stocks with no dot in symbol (avoids ADRs, foreign listings)
+    const match = data.result?.find(r => r.type === 'Common Stock' && !r.symbol.includes('.'))
+                ?? data.result?.[0]; // fallback to first result
+
+    if (match?.symbol) {
+      console.log(`✅ Found ticker: ${match.symbol} for "${companyName}"`);
+      return match.symbol;
     }
     return null;
   } catch (err) {
-    console.warn(`⚠️  Yahoo ticker search failed for "${companyName}": ${err.message}`);
+    console.warn(`⚠️  Finnhub search failed for "${companyName}": ${err.message}`);
     return null;
   }
 }
 
-// ── Step 2: Live quote from Yahoo Finance ────────────────────────────────────
-async function getYahooQuote(symbol) {
+// ── Step 2: Live real-time quote ──────────────────────────────────────────────
+async function getQuote(symbol) {
+  const key = getKey();
   try {
-    const quote = await yahooFinance.quote(symbol, {}, { validateResult: false });
+    const res = await fetch(`${FINNHUB_BASE}/quote?symbol=${symbol}&token=${key}`);
+    const d   = await res.json();
+    if (!d.c) return null; // c = current price
     return {
-      price:             quote.regularMarketPrice,
-      changePercent:     quote.regularMarketChangePercent?.toFixed(2),
-      marketCap:         quote.marketCap,
-      peRatio:           quote.trailingPE,
-      eps:               quote.epsTrailingTwelveMonths,
-      week52High:        quote.fiftyTwoWeekHigh,
-      week52Low:         quote.fiftyTwoWeekLow,
-      analystTarget:     quote.targetMeanPrice,
-      beta:              quote.beta,
-      dividendYield:     quote.dividendYield,
-      currency:          quote.currency ?? 'USD',
-      exchange:          quote.fullExchangeName,
-      shortName:         quote.shortName,
+      price:         d.c,
+      change:        d.d?.toFixed(2),       // absolute change
+      changePercent: d.dp?.toFixed(2),      // % change
+      high:          d.h,                   // today's high
+      low:           d.l,                   // today's low
+      prevClose:     d.pc,                  // previous close
     };
   } catch (err) {
-    console.warn(`⚠️  Yahoo quote failed for ${symbol}: ${err.message}`);
+    console.warn(`⚠️  Finnhub quote failed for ${symbol}: ${err.message}`);
     return null;
   }
 }
 
-// ── Step 3: Company overview from Alpha Vantage ──────────────────────────────
-async function getAlphaVantageOverview(symbol) {
-  const key = process.env.ALPHA_VANTAGE_API_KEY;
-  if (!key || key === 'your_alpha_vantage_api_key_here') {
-    console.warn('⚠️  ALPHA_VANTAGE_API_KEY not set — skipping fundamentals.');
-    return null;
-  }
+// ── Step 3: Company profile ───────────────────────────────────────────────────
+async function getProfile(symbol) {
+  const key = getKey();
   try {
-    const url = `${AV_BASE}?function=OVERVIEW&symbol=${symbol}&apikey=${key}`;
-    const res  = await fetch(url);
-    const data = await res.json();
-
-    // Alpha Vantage returns a Note field when rate-limited, or Error Message
-    if (data.Note || data['Error Message'] || !data.Symbol) {
-      console.warn(`⚠️  Alpha Vantage OVERVIEW issue:`, data.Note || data['Error Message'] || 'no symbol returned');
-      return null;
-    }
-
+    const res = await fetch(`${FINNHUB_BASE}/stock/profile2?symbol=${symbol}&token=${key}`);
+    const d   = await res.json();
+    if (!d.name) return null;
     return {
-      sector:             data.Sector,
-      industry:           data.Industry,
-      revenueTTM:         data.RevenueTTM,
-      grossProfitTTM:     data.GrossProfitTTM,
-      profitMargin:       data.ProfitMargin,
-      operatingMargin:    data.OperatingMarginTTM,
-      returnOnEquity:     data.ReturnOnEquityTTM,
-      eps:                data.EPS,
-      peRatio:            data.PERatio,
-      pegRatio:           data.PEGRatio,
-      priceToBook:        data.PriceToBookRatio,
-      analystTarget:      data.AnalystTargetPrice,
-      dividendPerShare:   data.DividendPerShare,
+      name:     d.name,
+      exchange: d.exchange,
+      industry: d.finnhubIndustry,
+      // Finnhub returns market cap in millions — convert to raw dollars
+      marketCap: d.marketCapitalization ? d.marketCapitalization * 1e6 : null,
+      weburl:   d.weburl,
     };
   } catch (err) {
-    console.warn(`⚠️  Alpha Vantage overview failed for ${symbol}: ${err.message}`);
+    console.warn(`⚠️  Finnhub profile failed for ${symbol}: ${err.message}`);
     return null;
   }
 }
 
-// ── Step 4: Quarterly income statement from Alpha Vantage ────────────────────
-async function getQuarterlyRevenue(symbol) {
-  const key = process.env.ALPHA_VANTAGE_API_KEY;
-  if (!key || key === 'your_alpha_vantage_api_key_here') return null;
+// ── Step 4: Financial metrics (PE, margins, ROE, beta, 52-wk range, etc.) ────
+async function getMetrics(symbol) {
+  const key = getKey();
   try {
-    const url  = `${AV_BASE}?function=INCOME_STATEMENT&symbol=${symbol}&apikey=${key}`;
-    const res  = await fetch(url);
-    const data = await res.json();
-
-    if (data.Note || data['Error Message'] || !data.quarterlyReports?.length) return null;
-
-    // Last 4 quarters (most recent first)
-    return data.quarterlyReports.slice(0, 4).map(q => ({
-      date:      q.fiscalDateEnding,
-      revenue:   parseFloat(q.totalRevenue)  || 0,
-      netIncome: parseFloat(q.netIncome)     || 0,
-      grossProfit: parseFloat(q.grossProfit) || 0,
-    }));
+    const res = await fetch(`${FINNHUB_BASE}/stock/metric?symbol=${symbol}&metric=all&token=${key}`);
+    const d   = await res.json();
+    const m   = d.metric;
+    if (!m) return null;
+    return {
+      peRatio:          m['peBasicExclExtraTTM'],
+      pegRatio:         m['pegRatio'],
+      priceToBook:      m['pbAnnual'],
+      beta:             m['beta'],
+      week52High:       m['52WeekHigh'],
+      week52Low:        m['52WeekLow'],
+      profitMargin:     m['netProfitMarginTTM'],   // already in %
+      operatingMargin:  m['operatingMarginTTM'],   // already in %
+      grossMargin:      m['grossMarginTTM'],        // already in %
+      returnOnEquity:   m['roeTTM'],               // already in %
+      // Finnhub returns revenue in millions — convert to raw dollars
+      revenueTTM:       m['revenueTTM']       ? m['revenueTTM']       * 1e6 : null,
+      grossProfitTTM:   m['grossProfitTTM']   ? m['grossProfitTTM']   * 1e6 : null,
+      eps:              m['epsNormalizedAnnual'],
+      dividendYield:    m['dividendYieldIndicatedAnnual'],  // in %
+      revenueGrowth3Y:  m['revenue3YGrowthPerShareAnnual'],
+      revenueGrowth5Y:  m['revenue5YGrowthPerShareAnnual'],
+    };
   } catch (err) {
-    console.warn(`⚠️  Alpha Vantage income statement failed for ${symbol}: ${err.message}`);
+    console.warn(`⚠️  Finnhub metrics failed for ${symbol}: ${err.message}`);
     return null;
   }
 }
 
-// ── Main: orchestrate all fetches in parallel ────────────────────────────────
+// ── Main: orchestrate all fetches ─────────────────────────────────────────────
 export async function fetchMarketData(companyName) {
+  const key = getKey();
+  if (!key || key === 'your_finnhub_api_key_here') {
+    return { available: false, error: 'FINNHUB_API_KEY not set in environment.' };
+  }
+
   const ticker = await findTicker(companyName);
   if (!ticker) {
-    return { available: false, error: `Could not find a ticker symbol for "${companyName}". The LLM will use its training knowledge.` };
+    return {
+      available: false,
+      error: `Could not find a ticker symbol for "${companyName}". The LLM will use its training knowledge.`,
+    };
   }
 
-  // Fetch Yahoo quote + Alpha Vantage in parallel for speed
-  const [yahoo, overview, quarterlyRevenue] = await Promise.all([
-    getYahooQuote(ticker),
-    getAlphaVantageOverview(ticker),
-    getQuarterlyRevenue(ticker),
+  // All three fetches run in parallel for speed
+  const [quote, profile, metrics] = await Promise.all([
+    getQuote(ticker),
+    getProfile(ticker),
+    getMetrics(ticker),
   ]);
 
   return {
     available: true,
     ticker,
     fetchedAt: new Date().toUTCString(),
-    yahoo,
-    overview,
-    quarterlyRevenue,
+    quote,
+    profile,
+    metrics,
   };
 }
 
-// ── Format market data as a readable text block for LLM prompts ──────────────
+// ── Format market data as a text block for LLM prompts ───────────────────────
 export function formatMarketDataForPrompt(marketData) {
   if (!marketData?.available) {
     return `⚠️  Real-time market data not available: ${marketData?.error ?? 'Unknown reason'}.\nFall back to your training knowledge, but acknowledge data may be outdated.`;
   }
 
-  const { ticker, fetchedAt, yahoo, overview, quarterlyRevenue } = marketData;
+  const { ticker, fetchedAt, quote, profile, metrics } = marketData;
   const lines = [
     `📊 LIVE MARKET DATA — ${ticker} (fetched: ${fetchedAt})`,
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
   ];
 
-  // ── Price & Valuation ──────────────────────────────────────────────────────
-  if (yahoo) {
-    const change = yahoo.changePercent;
-    const changeStr = change !== null && change !== undefined
-      ? ` (${Number(change) >= 0 ? '+' : ''}${change}% today)`
+  // ── Company Info ───────────────────────────────────────────────────────────
+  if (profile) {
+    if (profile.name)     lines.push(`Company         : ${profile.name}`);
+    if (profile.industry) lines.push(`Industry        : ${profile.industry}`);
+    if (profile.exchange) lines.push(`Exchange        : ${profile.exchange}`);
+    if (profile.marketCap) lines.push(`Market Cap      : ${formatNumber(profile.marketCap)}`);
+  }
+
+  // ── Live Price ─────────────────────────────────────────────────────────────
+  if (quote) {
+    const changeStr = quote.changePercent !== null && quote.changePercent !== undefined
+      ? ` (${Number(quote.changePercent) >= 0 ? '+' : ''}${quote.changePercent}% today)`
       : '';
-    lines.push(`Current Price   : ${formatNumber(yahoo.price)} ${yahoo.currency}${changeStr}`);
-    lines.push(`Market Cap      : ${formatNumber(yahoo.marketCap)}`);
-    lines.push(`P/E Ratio (TTM) : ${yahoo.peRatio?.toFixed(1) ?? 'N/A'}`);
-    lines.push(`EPS (TTM)       : ${formatNumber(yahoo.eps)}`);
-    lines.push(`52-Week Range   : ${formatNumber(yahoo.week52Low)} – ${formatNumber(yahoo.week52High)}`);
-    if (yahoo.analystTarget) lines.push(`Analyst Target  : ${formatNumber(yahoo.analystTarget)}`);
-    if (yahoo.beta !== null && yahoo.beta !== undefined) lines.push(`Beta            : ${yahoo.beta?.toFixed(2)} (market volatility)`);
-    if (yahoo.dividendYield) lines.push(`Dividend Yield  : ${(yahoo.dividendYield * 100).toFixed(2)}%`);
+    lines.push(`Current Price   : ${formatNumber(quote.price)}${changeStr}`);
+    lines.push(`Today High/Low  : ${formatNumber(quote.high)} / ${formatNumber(quote.low)}`);
+    lines.push(`Prev Close      : ${formatNumber(quote.prevClose)}`);
   }
 
-  // ── Fundamentals (Alpha Vantage) ───────────────────────────────────────────
-  if (overview) {
+  // ── Valuation & Risk ───────────────────────────────────────────────────────
+  if (metrics) {
+    if (metrics.week52High || metrics.week52Low)
+      lines.push(`52-Week Range   : ${formatNumber(metrics.week52Low)} – ${formatNumber(metrics.week52High)}`);
+    if (metrics.peRatio)     lines.push(`P/E Ratio (TTM) : ${Number(metrics.peRatio).toFixed(1)}`);
+    if (metrics.pegRatio)    lines.push(`PEG Ratio       : ${Number(metrics.pegRatio).toFixed(2)}`);
+    if (metrics.priceToBook) lines.push(`Price/Book      : ${Number(metrics.priceToBook).toFixed(2)}`);
+    if (metrics.eps)         lines.push(`EPS (Annual)    : ${formatNumber(metrics.eps)}`);
+    if (metrics.beta)        lines.push(`Beta            : ${Number(metrics.beta).toFixed(2)} (market volatility)`);
+    if (metrics.dividendYield) lines.push(`Dividend Yield  : ${Number(metrics.dividendYield).toFixed(2)}%`);
+
     lines.push(`\n── Fundamentals ──`);
-    if (overview.sector)   lines.push(`Sector / Industry: ${overview.sector} / ${overview.industry}`);
-    lines.push(`Revenue (TTM)    : ${formatNumber(parseInt(overview.revenueTTM))}`);
-    lines.push(`Gross Profit TTM : ${formatNumber(parseInt(overview.grossProfitTTM))}`);
-    if (overview.profitMargin)   lines.push(`Profit Margin    : ${(parseFloat(overview.profitMargin) * 100).toFixed(1)}%`);
-    if (overview.operatingMargin) lines.push(`Operating Margin : ${(parseFloat(overview.operatingMargin) * 100).toFixed(1)}%`);
-    if (overview.returnOnEquity) lines.push(`Return on Equity : ${(parseFloat(overview.returnOnEquity) * 100).toFixed(1)}%`);
-    if (overview.peRatio)   lines.push(`P/E Ratio (AV)   : ${overview.peRatio}`);
-    if (overview.pegRatio)  lines.push(`PEG Ratio        : ${overview.pegRatio}`);
-    if (overview.priceToBook) lines.push(`Price/Book       : ${overview.priceToBook}`);
-    if (overview.analystTarget) lines.push(`Analyst Target (AV): $${overview.analystTarget}`);
-  }
-
-  // ── Quarterly Revenue Trend ────────────────────────────────────────────────
-  if (quarterlyRevenue?.length) {
-    lines.push(`\n── Quarterly Revenue Trend (most recent first) ──`);
-    quarterlyRevenue.forEach(q => {
-      const revenueStr  = formatNumber(q.revenue);
-      const incomeStr   = formatNumber(q.netIncome);
-      const incomeLabel = q.netIncome >= 0 ? 'Net Income' : 'Net Loss';
-      lines.push(`  ${q.date}: Revenue ${revenueStr} | ${incomeLabel} ${incomeStr}`);
-    });
-
-    // Detect revenue trend (compare Q1 vs Q4)
-    if (quarterlyRevenue.length >= 2) {
-      const newest = quarterlyRevenue[0].revenue;
-      const oldest = quarterlyRevenue[quarterlyRevenue.length - 1].revenue;
-      const growthPct = oldest > 0 ? (((newest - oldest) / oldest) * 100).toFixed(1) : null;
-      if (growthPct !== null) {
-        const dir = growthPct >= 0 ? '📈' : '📉';
-        lines.push(`  ${dir} Revenue change over last ${quarterlyRevenue.length} quarters: ${growthPct >= 0 ? '+' : ''}${growthPct}%`);
-      }
-    }
+    if (metrics.revenueTTM)      lines.push(`Revenue (TTM)   : ${formatNumber(metrics.revenueTTM)}`);
+    if (metrics.grossProfitTTM)  lines.push(`Gross Profit TTM: ${formatNumber(metrics.grossProfitTTM)}`);
+    if (metrics.profitMargin)    lines.push(`Profit Margin   : ${Number(metrics.profitMargin).toFixed(1)}%`);
+    if (metrics.operatingMargin) lines.push(`Operating Margin: ${Number(metrics.operatingMargin).toFixed(1)}%`);
+    if (metrics.grossMargin)     lines.push(`Gross Margin    : ${Number(metrics.grossMargin).toFixed(1)}%`);
+    if (metrics.returnOnEquity)  lines.push(`Return on Equity: ${Number(metrics.returnOnEquity).toFixed(1)}%`);
+    if (metrics.revenueGrowth3Y) lines.push(`Revenue Growth 3Y: ${Number(metrics.revenueGrowth3Y).toFixed(1)}%`);
+    if (metrics.revenueGrowth5Y) lines.push(`Revenue Growth 5Y: ${Number(metrics.revenueGrowth5Y).toFixed(1)}%`);
   }
 
   lines.push(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
