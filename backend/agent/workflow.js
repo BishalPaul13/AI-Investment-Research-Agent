@@ -180,7 +180,7 @@ export async function runInvestmentAgent(companyName, onStep) {
   const app = buildGraph();
 
   const nodeLabels = {
-    dataFetcher:   '📡 Fetching real-time market data (Yahoo Finance + Alpha Vantage)...',
+    dataFetcher:   '📡 Fetching real-time market data (Finnhub)...',
     researcher:    '🔍 Researching company (profile + financials + risks)...',
     decisionMaker: '🧠 Scoring 5 dimensions & making investment decision...',
   };
