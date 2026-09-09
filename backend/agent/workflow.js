@@ -1,7 +1,10 @@
+import dotenv from 'dotenv';
 import { ChatGroq } from '@langchain/groq';
 import { StateGraph, END } from '@langchain/langgraph';
 import { HumanMessage } from '@langchain/core/messages';
 import { fetchMarketData, formatMarketDataForPrompt } from './dataFetcher.js';
+
+dotenv.config();
 
 // ── State shape ───────────────────────────────────────────────────────────────
 const graphState = {
@@ -19,7 +22,7 @@ const graphState = {
 // ── LLM ───────────────────────────────────────────────────────────────────────
 function getLLM() {
   return new ChatGroq({
-    model: 'llama-3.3-70b-versatile',
+    model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
     apiKey: process.env.GROQ_API_KEY,
     temperature: 0.3,
   });
@@ -177,35 +180,68 @@ function buildGraph() {
 
 // ── Main export ───────────────────────────────────────────────────────────────
 export async function runInvestmentAgent(companyName, onStep) {
+  // Build the graph
   const app = buildGraph();
 
+  // Labels shown in the UI
   const nodeLabels = {
-    dataFetcher:   '📡 Fetching real-time market data (Finnhub)...',
-    researcher:    '🔍 Researching company (profile + financials + risks)...',
-    decisionMaker: '🧠 Scoring 5 dimensions & making investment decision...',
+    dataFetcher: "📡 Fetching real-time market data...",
+    researcher: "🔍 Researching company...",
+    decisionMaker: "🧠 Making investment decision...",
   };
 
+  // Stores everything produced by the graph
   let finalState = {};
 
-  const stream = await app.stream({ companyName }, { streamMode: 'updates' });
+  // Start the graph
+  const stream = await app.stream(
+    { companyName },
+    { streamMode: "updates" }
+  );
 
+  // Process each node's output
   for await (const chunk of stream) {
+
+    // Example chunk:
+    // {
+    //   researcher: {
+    //     research: "...",
+    //     bullCase: "...",
+    //   }
+    // }
+
+    // Get the node name (e.g. "researcher")
     const nodeName = Object.keys(chunk)[0];
-    if (onStep && nodeLabels[nodeName]) {
-      onStep({ node: nodeName, label: nodeLabels[nodeName], status: 'done' });
+
+    // Get the data produced by that node
+    const nodeData = chunk[nodeName];
+
+    // Notify the UI (if a callback was provided)
+    if (onStep) {
+      onStep({
+        node: nodeName,
+        label: nodeLabels[nodeName],
+        status: "done",
+      });
     }
-    finalState = { ...finalState, ...chunk[nodeName] };
+
+    // Merge this node's output into the final state
+    finalState = {
+      ...finalState,
+      ...nodeData,
+    };
   }
 
+  // Return the final result
   return {
-    company:        companyName,
-    recommendation: finalState.recommendation  ?? 'PASS',
-    confidenceScore:finalState.confidenceScore ?? 50,
-    scores:         finalState.scores          ?? {},
-    decision:       finalState.decision        ?? '',
-    research:       finalState.research        ?? '',
-    bullCase:       finalState.bullCase        ?? '',
-    bearCase:       finalState.bearCase        ?? '',
-    marketData:     finalState.marketData      ?? null,
+    company: companyName,
+    recommendation: finalState.recommendation || "PASS",
+    confidenceScore: finalState.confidenceScore || 50,
+    scores: finalState.scores || {},
+    decision: finalState.decision || "",
+    research: finalState.research || "",
+    bullCase: finalState.bullCase || "",
+    bearCase: finalState.bearCase || "",
+    marketData: finalState.marketData || null,
   };
 }
