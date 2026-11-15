@@ -650,6 +650,16 @@ h1, h2, h3, h4, .hero-badge {
   line-height: 1.8;
 }
 
+.report-content h2 {
+  color: var(--text-main);
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 28px;
+  margin-bottom: 12px;
+}
+.report-content h2:first-child { margin-top: 0; }
+
 .report-content h3 {
   color: var(--text-main);
   font-family: 'Outfit', sans-serif;
@@ -659,10 +669,43 @@ h1, h2, h3, h4, .hero-badge {
 }
 .report-content h3:first-child { margin-top: 0; }
 
+.report-content h4 {
+  color: var(--text-main);
+  font-family: 'Outfit', sans-serif;
+  font-size: 1rem;
+  margin-top: 20px;
+  margin-bottom: 10px;
+}
+
+.report-content p {
+  margin-bottom: 16px;
+}
+
+.report-content strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.report-content em {
+  font-style: italic;
+  color: #cbd5e1;
+}
+
 .report-content ul {
   list-style: none;
   padding-left: 0;
   margin-bottom: 16px;
+}
+
+.report-content ol {
+  padding-left: 20px;
+  margin-bottom: 16px;
+  color: var(--text-muted);
+}
+
+.report-content ol li {
+  margin-bottom: 8px;
+  padding-left: 4px;
 }
 
 .report-content li {
@@ -670,7 +713,8 @@ h1, h2, h3, h4, .hero-badge {
   padding-left: 20px;
   margin-bottom: 8px;
 }
-.report-content li::before {
+
+.report-content ul > li::before {
   content: '';
   position: absolute;
   left: 0;
@@ -681,8 +725,18 @@ h1, h2, h3, h4, .hero-badge {
   border-radius: 50%;
 }
 
-.report-content p {
-  margin-bottom: 16px;
+.report-content code {
+  background: rgba(99, 102, 241, 0.1);
+  color: #a5b4fc;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.report-content hr {
+  border: none;
+  border-top: 1px solid var(--surface-border);
+  margin: 24px 0;
 }
 
 /* ── Live Data Panel ── */

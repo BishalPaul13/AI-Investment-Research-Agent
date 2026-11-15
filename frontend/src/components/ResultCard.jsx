@@ -1,5 +1,6 @@
 import React from 'react';
 import { TrendingUp, XCircle, Lightbulb, Scale, FileText } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
 import ScoreBreakdown from './ScoreBreakdown';
 import LiveDataPanel from './LiveDataPanel';
 
@@ -10,8 +11,6 @@ export default function ResultCard({ result }) {
   const cls = isInvest ? 'invest' : 'pass';
   const color = isInvest ? 'var(--invest-color)' : 'var(--pass-color)';
   const score = result.confidenceScore ?? 0;
-  
-  const researchLines = (result.research || '').split('\n');
 
   return (
     <div className="result-card-container">
@@ -105,12 +104,7 @@ export default function ResultCard({ result }) {
             Full Research Report
           </div>
           <div className="report-content">
-            {researchLines.map((line, i) => {
-              if (line.startsWith('## ')) return <h3 key={i}>{line.slice(3)}</h3>;
-              if (line.startsWith('- '))  return <li key={i}>{line.slice(2)}</li>;
-              if (line.trim() === '')     return null;
-              return <p key={i}>{line}</p>;
-            })}
+            <ReactMarkdown>{result.research}</ReactMarkdown>
           </div>
         </div>
       )}
